@@ -49,3 +49,8 @@
 - **Amortization & Grace Period:** A loan repayment schedule where the power plant pays only interest during the first few years (*Grace Period*, Years 1–4) and then pays back the borrowed principal in equal yearly slices (Years 5–15).
 - **Plant Factor (PLF / Capacity Factor):** The percentage of a power plant's maximum possible output that it actually generates over a month or year (for example, `85%` in summer vs. `58.9%` in winter).
 - **Net Heat Rate:** A measure of how much heat energy from burning fuel (in kilocalories, `Kcal`) a power plant needs to produce `1 kilowatt-hour (kWh)` of electricity—lower numbers mean a more efficient plant.
+- **Unit Test (Vitest):** An automated check written in code that feeds specific questions or numbers into a function and verifies that the output matches the exact expected answer.
+- **Query Router:** A traffic-directing function that reads a user's typed question, spots keywords like month names (`Jan'26`) or item numbers (`CAPEX 4`), and calls the right calculation function without guessing.
+- **Median:** The middle number in a sorted list of values, which is useful for spotting extreme data typos because a single unusually low or high number does not throw it off.
+- **Floating Chat Head (Popover):** A small circular button pinned to the corner of the screen that stays in place while you scroll or change pages and pops open a chat panel when hovered or clicked.
+- **ARIA Label (`aria-label` / `aria-expanded`):** Hidden descriptive tags added to buttons and popups so keyboard users and screen-reading software know what an icon button does and whether its panel is open or closed.
