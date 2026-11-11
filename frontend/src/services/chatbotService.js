@@ -1,122 +1,130 @@
 /**
- * What it does: Sends natural-language grid questions to the AI assistant or returns a local fallback answer.
- * Who uses it: Imported by the chatbot component (`ChatbotWidget.jsx`) and parked AI Assistant page.
- * What it talks to: Calls the external AI API using `ENV.GEMINI_API_KEY` from `frontend/src/config/env.js`.
+ * What it does: Calls the `chat` Supabase Edge Function with verified Payra facts and recent chat history, falling back to the Part A engine if offline.
+ * Who uses it: Imported by `frontend/src/features/cost-modelling/hooks/usePayraChat.js`.
+ * What it talks to: Invokes `backend/supabase/functions/chat/index.ts` via `supabase.functions.invoke("chat")` and calls `routePayraQuestion` in `questionRouter.js`.
  */
 
-import { ENV } from "../config/env";
-import { computePlantCosts } from "../utils/costCalculations";
+import { supabase } from "./supabaseClient";
+import { routePayraQuestion } from "../features/cost-modelling/assistant/questionRouter";
+import { DATA_NOTE_LOW_OUTLIER } from "../features/cost-modelling/assistant/payraQueryEngine";
+import {
+  FALLBACK_PAYRA_ASSUMPTIONS,
+  FALLBACK_PAYRA_MONTHLY_2026,
+} from "../data/payraCostModelData";
+import {
+  FALLBACK_PAYRA_YEARLY_TARIFF,
+  FALLBACK_PAYRA_CAPEX_BREAKDOWN,
+} from "../data/payraLifecycleAndCapexData";
 
-// SECURITY: this key is visible in the browser. Do not use in production.
-// In a future phase, chatbot requests will call `backend/supabase/functions/chat` instead.
-export async function sendChatbotPrompt({
-  userMessage,
-  plants,
-  totalPower,
-  totalCapacity,
-  nationalPlf,
-  coalPower,
-  gasPower,
-  solarPower,
-  currentFreq,
-  deltaF,
-  weightedCostMwh,
-  cleanEnergyShare,
-}) {
-  const gridContext = `Total Gen: ${totalPower.toFixed(1)} MW / ${totalCapacity} MW (${nationalPlf}% PLF). Payra Coal: ${coalPower} MW ($${computePlantCosts(plants[0]).variableCostKwh.toFixed(4)}/kWh, 6.5d stock). Titas Gas: ${gasPower} MW ($${computePlantCosts(plants[1]).variableCostKwh.toFixed(4)}/kWh, 3.8d stock, 412.5 PSI). Sirajganj Solar: ${solarPower} MW ($0.0008/kWh). Grid Freq: ${currentFreq} Hz.`;
+function buildPayraContextFacts(engineResult, modelData = {}, recentHistory = []) {
+  const assumptions = modelData.assumptions || FALLBACK_PAYRA_ASSUMPTIONS;
+  const monthly2026 = modelData.monthly2026 || FALLBACK_PAYRA_MONTHLY_2026;
+  const yearlyTariff =
+    modelData.rawYearlyTariff ||
+    modelData.yearlyTariff ||
+    FALLBACK_PAYRA_YEARLY_TARIFF;
+  const capexBreakdown =
+    modelData.capexBreakdown || FALLBACK_PAYRA_CAPEX_BREAKDOWN;
 
-  try {
-    if (ENV.GEMINI_API_KEY && ENV.GEMINI_API_KEY.length > 10) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${ENV.GEMINI_API_KEY}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  {
-                    text: `You are the AI Grid Operator Assistant for the National Power Portal. Answer concisely using this live data:\n${gridContext}\n\nQuestion: ${userMessage}`,
-                  },
-                ],
-              },
-            ],
-          }),
-        }
-      );
-      const json = await res.json();
-      const reply =
-        json?.candidates?.[0]?.content?.parts?.[0]?.text ||
-        generateDomainFallbackReply(userMessage, {
-          plants,
-          weightedCostMwh,
-          currentFreq,
-          deltaF,
-          totalPower,
-          totalCapacity,
-          nationalPlf,
-          cleanEnergyShare,
-        });
-      return reply;
-    }
-  } catch {
-    // Fall through to domain fallback reply
-  }
-
-  return generateDomainFallbackReply(userMessage, {
-    plants,
-    weightedCostMwh,
-    currentFreq,
-    deltaF,
-    totalPower,
-    totalCapacity,
-    nationalPlf,
-    cleanEnergyShare,
-  });
+  return {
+    matchedEngineFact:
+      engineResult.status === "unknown" ? null : engineResult.answer,
+    matchedNumbers: engineResult.numbers || {},
+    recentConversation: recentHistory.slice(-4).map((m) => ({
+      role: m.role,
+      content: m.role === "user" ? m.text : m.answer,
+    })),
+    payraBaselineAssumptions: assumptions,
+    monthly2026Schedule: monthly2026.map((m) => ({
+      month: m.month_label,
+      plantFactor: m.plant_factor,
+      heatRateKcalKwh: m.heat_rate_kcal_kwh,
+      efficiency: m.efficiency,
+      energyKwh: m.energy_kwh,
+      fuelConsumptionMt: m.fuel_consumption_mt,
+      totalFuelCostTk: m.total_fuel_cost_tk,
+      unitFuelCostTkKwh: m.unit_fuel_cost_tk_kwh,
+      totalFixedCostTk: m.total_fixed_cost_tk,
+      unitFixedCostTkKwh: m.unit_fixed_cost_tk_kwh,
+      unitVariableOmTkKwh: m.unit_variable_om_tk_kwh,
+      unitCogTkKwh: m.unit_cog_tk_kwh,
+      dataNote: m.month_label === "Oct'26" ? DATA_NOTE_LOW_OUTLIER : undefined,
+    })),
+    lifecycleTariffEras: {
+      gracePeriodYears1To4: yearlyTariff[0],
+      loanRepaymentYear5: yearlyTariff[4],
+      loanRepaymentFinalYear15: yearlyTariff[14],
+      postDebtYear16: yearlyTariff[15],
+      finalYear25: yearlyTariff[24],
+    },
+    capexAnnexIItems: capexBreakdown.map((c) => ({
+      sl_no: c.sl_no,
+      item_name: c.item_name,
+      total_amount_tk: c.total_amount_tk,
+      share_pct: Number((Number(c.share_of_project_cost) * 100).toFixed(2)),
+    })),
+  };
 }
 
-export function generateDomainFallbackReply(
-  q,
-  {
-    plants,
-    weightedCostMwh,
-    currentFreq,
-    deltaF,
-    totalPower,
-    totalCapacity,
-    nationalPlf,
-    cleanEnergyShare,
-  }
+export async function askPayraAssistant(
+  questionText,
+  modelData = {},
+  recentHistory = []
 ) {
-  const lower = q.toLowerCase();
-  const coalCost = computePlantCosts(plants[0]).variableCostKwh.toFixed(4);
-  const gasCost = computePlantCosts(plants[1]).variableCostKwh.toFixed(4);
-  const solarCost = computePlantCosts(plants[2]).variableCostKwh.toFixed(4);
+  // 1. Always compute the deterministic Part A engine result first (including follow-up history)
+  const engineResult = routePayraQuestion(
+    questionText,
+    modelData,
+    recentHistory
+  );
 
+  // Immediately return deterministic refusals (prompt injection, out-of-scope countries/plants,
+  // out-of-range dates/items) and ambiguity clarifications without calling the LLM.
   if (
-    lower.includes("cost") ||
-    lower.includes("merit") ||
-    lower.includes("price") ||
-    lower.includes("kwh")
+    engineResult.status === "refused_injection" ||
+    engineResult.status === "outside_scope" ||
+    engineResult.status === "out_of_range" ||
+    engineResult.status === "clarify"
   ) {
-    return `Merit-Order Dispatch Cost Ranking: 1) Sirajganj Solar PV ($${solarCost}/kWh), 2) Titas 450 MW CCGT Gas ($${gasCost}/kWh), 3) Payra 1320 MW Ultra-Supercritical Coal ($${coalCost}/kWh). Weighted national generation cost is currently $${weightedCostMwh}/MWh.`;
+    return engineResult;
   }
-  if (
-    lower.includes("fuel") ||
-    lower.includes("inventory") ||
-    lower.includes("coal") ||
-    lower.includes("gas")
-  ) {
-    return `Fuel Logistics Status: Titas Gas Station is in SUPER-CRITICAL reserve state (3.8 days, 412.5 PSI). Payra Thermal Coal is in CRITICAL state (74,500 MT, 6.5 days of burn; resupply vessel ETA 48 hours).`;
+
+  // 2. Call the server-side Supabase Edge Function (`chat`) for both matched facts
+  //    AND conversational follow-ups (`status === "unknown"`).
+  try {
+    const factsPayload = buildPayraContextFacts(
+      engineResult,
+      modelData,
+      recentHistory
+    );
+
+    const { data, error } = await supabase.functions.invoke("chat", {
+      body: {
+        question: questionText,
+        facts: factsPayload,
+      },
+    });
+
+    if (error || !data?.reply) {
+      return engineResult;
+    }
+
+    let finalReply = String(data.reply).trim();
+    if (
+      engineResult.answer.includes(DATA_NOTE_LOW_OUTLIER) &&
+      !finalReply.includes(DATA_NOTE_LOW_OUTLIER)
+    ) {
+      finalReply = `${finalReply}\n${DATA_NOTE_LOW_OUTLIER}`;
+    }
+
+    return {
+      ...engineResult,
+      status: "answered_by_llm",
+      answer: finalReply,
+      source: `${engineResult.source} (${data.provider || "LLM"})`,
+    };
+  } catch {
+    // 3. Fallback: If the Edge Function or LLM is unavailable, show the Part A engine's answer
+    return engineResult;
   }
-  if (
-    lower.includes("freq") ||
-    lower.includes("voltage") ||
-    lower.includes("hz")
-  ) {
-    return `Grid Stability: System frequency is synchronized at ${currentFreq.toFixed(2)} Hz (Δf = ${deltaF} Hz). Substation voltages are nominal at 400 kV (Payra), 230 kV (Titas), and 132 kV (Sirajganj).`;
-  }
-  return `National Grid Summary: Total active generation is ${totalPower.toFixed(1)} MW across ${totalCapacity} MW installed capacity (${nationalPlf}% utilization). Renewable share is ${cleanEnergyShare}% and system frequency is ${currentFreq.toFixed(2)} Hz.`;
 }
-

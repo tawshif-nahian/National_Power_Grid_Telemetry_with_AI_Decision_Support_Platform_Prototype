@@ -1,12 +1,13 @@
 /**
- * What it does: Manages the conversation history and routes user questions for the Payra Cost Model Assistant panel.
+ * What it does: Manages the conversation history and calls `chatbotService.js` (with automatic Part A engine fallback) for the Payra Assistant.
  * Who uses it: Imported by `frontend/src/features/cost-modelling/components/PayraChatPanel.jsx`.
- * What it talks to: Calls `routePayraQuestion` in `assistant/questionRouter.js` and reads `PAYRA_QUICK_QUESTIONS` from `assistant/quickQuestions.js`.
+ * What it talks to: Calls `askPayraAssistant` in `frontend/src/services/chatbotService.js` and `routePayraQuestion` in `assistant/questionRouter.js`.
  */
 
 import { useState } from "react";
 import { routePayraQuestion } from "../assistant/questionRouter";
 import { PAYRA_QUICK_QUESTIONS } from "../assistant/quickQuestions";
+import { askPayraAssistant } from "../../../services/chatbotService";
 
 const INITIAL_MESSAGE = {
   id: "welcome-msg",
@@ -21,7 +22,7 @@ export function usePayraChat(modelData = {}) {
   const [messages, setMessages] = useState([INITIAL_MESSAGE]);
   const [input, setInput] = useState("");
 
-  const sendQuestion = (questionText) => {
+  const sendQuestion = async (questionText) => {
     const trimmed = String(questionText ?? input).trim();
     if (!trimmed) return;
 
@@ -31,18 +32,48 @@ export function usePayraChat(modelData = {}) {
       text: trimmed,
     };
 
-    const result = routePayraQuestion(trimmed, modelData);
+    const historySnapshot = [...messages];
+    const partAResult = routePayraQuestion(trimmed, modelData, historySnapshot);
+    const assistantMsgId = `assistant-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 6)}`;
 
-    const assistantMsg = {
-      id: `assistant-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    const isConversationalFollowUp = partAResult.status === "unknown";
+
+    const initialAssistantMsg = {
+      id: assistantMsgId,
       role: "assistant",
-      answer: result.answer,
-      numbers: result.numbers || {},
-      source: result.source || "Payra Cost Model",
+      answer: isConversationalFollowUp
+        ? "Consulting Payra 1320 MW cost model facts..."
+        : partAResult.answer,
+      numbers: partAResult.numbers || {},
+      source: partAResult.source || "Payra Cost Model",
     };
 
-    setMessages((prev) => [...prev, userMsg, assistantMsg]);
+    setMessages((prev) => [...prev, userMsg, initialAssistantMsg]);
     setInput("");
+
+    // Call `services/chatbotService.js` (Edge Function -> Groq/Gemini with Part A fallback)
+    const finalResult = await askPayraAssistant(
+      trimmed,
+      modelData,
+      historySnapshot
+    );
+
+    if (finalResult) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantMsgId
+            ? {
+                ...m,
+                answer: finalResult.answer,
+                numbers: finalResult.numbers || m.numbers,
+                source: finalResult.source || m.source,
+              }
+            : m
+        )
+      );
+    }
   };
 
   const clearChat = () => {
@@ -59,4 +90,3 @@ export function usePayraChat(modelData = {}) {
     clearChat,
   };
 }
-

@@ -68,7 +68,7 @@ export function getMonthValue(metricKey, monthOrder, data = {}) {
     const hr = Number(row.heat_rate_kcal_kwh);
     return {
       answer: `In ${row.month_label}, plant thermal efficiency is ${effPct.toFixed(4)}% (heat rate ${hr.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kcal/kWh).${noteSuffix}`,
-      numbers: { efficiencyPct: effPct, efficiency: rawVal, heatRateKcalKwh: hr },
+      numbers: { month_order: row.month_order, metricKey, efficiencyPct: effPct, efficiency: rawVal, heatRateKcalKwh: hr },
       source: `Cost model, ${fullMonthYear}`,
     };
   }
@@ -101,7 +101,7 @@ export function getMonthValue(metricKey, monthOrder, data = {}) {
 
   return {
     answer: `${label} in ${row.month_label}: ${displayNum} ${unit}.${noteSuffix}`,
-    numbers: { [metricKey]: rawVal },
+    numbers: { month_order: row.month_order, metricKey, [metricKey]: rawVal },
     source: `Cost model, ${fullMonthYear}`,
   };
 }
@@ -166,7 +166,7 @@ export function getYearValue(metricKey, yearNumber, data = {}) {
       : "";
   return {
     answer: `Year ${row.year_number} ${metricKey.replace(/_/g, " ")}: ${val === 0 ? "0" : val.toFixed(6)} Tk/kWh${extraLoanNote}.`,
-    numbers: { year_number: row.year_number, [metricKey]: val },
+    numbers: { year_number: row.year_number, metricKey, [metricKey]: val },
     source: `Cost model, Year ${row.year_number} (25-Year Lifecycle Schedule)`,
   };
 }

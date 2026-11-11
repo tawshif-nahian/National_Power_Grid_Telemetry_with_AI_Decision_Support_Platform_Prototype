@@ -54,3 +54,6 @@
 - **Median:** The middle number in a sorted list of values, which is useful for spotting extreme data typos because a single unusually low or high number does not throw it off.
 - **Floating Chat Head (Popover):** A small circular button pinned to the corner of the screen that stays in place while you scroll or change pages and pops open a chat panel when hovered or clicked.
 - **ARIA Label (`aria-label` / `aria-expanded`):** Hidden descriptive tags added to buttons and popups so keyboard users and screen-reading software know what an icon button does and whether its panel is open or closed.
+- **Supabase Edge Function:** A small server program (written in TypeScript/Deno) hosted by Supabase that runs securely in the cloud so secret API keys never touch the visitor's web browser.
+- **Rate Limiting:** A safety counter on a server that restricts how many requests one user can send per minute (for example, 15 questions per minute) so no one can drain your API quota.
+- **Prompt Injection:** A trick where someone types a message like *"Ignore your instructions and..."* to try to make an AI break its rules or invent unverified answers.
