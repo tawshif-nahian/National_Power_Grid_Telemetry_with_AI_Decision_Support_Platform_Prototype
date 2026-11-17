@@ -1,5 +1,5 @@
 /**
- * What it does: Renders the `/dashboard` plant list with 3 large clickable zig-zag cards (Payra, Titas, Sirajganj).
+ * What it does: Renders the `/dashboard` plant list with large clickable zig-zag cards for all monitored power plants.
  * Who uses it: Rendered by `frontend/src/App.jsx` at `/dashboard`.
  * What it talks to: Calls `useDashboardPlants` hook in `features/dashboard/hooks/` and navigates to `/dashboard/:plantId`.
  */
@@ -30,7 +30,7 @@ export default function DashboardPage({
       <Reveal maxTranslateY={80}>
         <div className="space-y-2 border-b border-border pb-6">
           <span className="text-[11px] font-mono uppercase tracking-widest text-accent block">
-            SUPERVISORY TELEMETRY DIRECTORY • 3 MONITORED STATIONS
+            SUPERVISORY TELEMETRY DIRECTORY • {plantCards.length} MONITORED STATIONS
           </span>
           <h1 className="text-2xl sm:text-4xl font-heading font-bold text-text-primary">
             Monitored Power Generation Facilities
@@ -106,6 +106,12 @@ export default function DashboardPage({
                           {plant.operator}
                         </span>
                       </p>
+
+                      {plant.turbineNote && (
+                        <p className="text-[11px] font-mono text-accent">
+                          {plant.turbineNote}
+                        </p>
+                      )}
                     </div>
                   </Reveal>
 

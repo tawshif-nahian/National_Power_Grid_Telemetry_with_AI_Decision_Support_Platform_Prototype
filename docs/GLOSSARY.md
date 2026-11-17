@@ -57,3 +57,7 @@
 - **Supabase Edge Function:** A small server program (written in TypeScript/Deno) hosted by Supabase that runs securely in the cloud so secret API keys never touch the visitor's web browser.
 - **Rate Limiting:** A safety counter on a server that restricts how many requests one user can send per minute (for example, 15 questions per minute) so no one can drain your API quota.
 - **Prompt Injection:** A trick where someone types a message like *"Ignore your instructions and..."* to try to make an AI break its rules or invent unverified answers.
+- **Combined Cycle Power Plant (CCGT):** A two-stage gas power plant that makes electricity twice from the same fuel—first with a Gas Turbine and second by capturing its hot exhaust to drive a Steam Turbine.
+- **Gas Turbine (GT — Topping Cycle):** A giant jet-engine-style turbine that burns compressed natural gas (`~1,400°C`) to spin the primary generator directly (`285 MW` at Bibiyana-III).
+- **Heat Recovery Steam Generator (HRSG):** A special waste-heat boiler that captures scorching exhaust (`~588°C`) from the Gas Turbine and uses it to boil high-pressure steam without burning extra gas.
+- **Steam Turbine (ST — Bottoming Cycle):** A turbine spun by the steam created inside the HRSG to generate bonus electricity (`115 MW` at Bibiyana-III) from waste heat that would otherwise escape up the chimney.

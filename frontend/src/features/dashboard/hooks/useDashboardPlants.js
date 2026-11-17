@@ -1,5 +1,5 @@
 /**
- * What it does: Prepares the 3 power plant cards and their live status badges (Online, Stale, Offline) for `/dashboard`.
+ * What it does: Prepares the monitored power plant cards and their live status badges (Online, Stale, Offline) for `/dashboard`.
  * Who uses it: Imported by `frontend/src/pages/DashboardPage.jsx`.
  * What it talks to: Receives telemetry, plants, and inventory state from `useGridTelemetry` (never talks to Supabase directly).
  */
@@ -7,11 +7,13 @@
 import payraImg from "../../../assets/plants/payra.svg";
 import titasImg from "../../../assets/plants/titas.svg";
 import sirajganjImg from "../../../assets/plants/sirajganj.svg";
+import bibiyanaImg from "../../../assets/plants/bibiyana.svg";
 
 const PLANT_IMAGES = {
   "PYR-COAL": payraImg,
   "TTS-GAS": titasImg,
   "SRJ-SOLAR": sirajganjImg,
+  "BBY-GAS": bibiyanaImg,
 };
 
 function computeOperationalStatus(plant, liveRow) {
@@ -73,7 +75,7 @@ export function useDashboardPlants({ plants = [], telemetry = {}, inventory = []
         inv?.current_stock !== undefined
           ? `${Number(inv.current_stock).toLocaleString()} MT (${inv.days_of_burn}d)`
           : "—";
-    } else if (plant.plant_code === "TTS-GAS") {
+    } else if (plant.plant_code === "TTS-GAS" || plant.plant_code === "BBY-GAS") {
       fuelStatLabel = "Pipeline Gas Pressure";
       fuelStatValue =
         inv?.gas_pressure_psi !== undefined && inv?.gas_pressure_psi !== null
@@ -87,11 +89,16 @@ export function useDashboardPlants({ plants = [], telemetry = {}, inventory = []
           : "Zero Fuel";
     }
 
+    const turbineNote = plant.combined_cycle_specs
+      ? `1:1:1 Train: GT ${plant.combined_cycle_specs.gasTurbine.ratedMw} MW + HRSG + ST ${plant.combined_cycle_specs.steamTurbine.ratedMw} MW`
+      : null;
+
     return {
       ...plant,
       image: PLANT_IMAGES[plant.plant_code] || payraImg,
       statusInfo,
       seriesDotClass,
+      turbineNote,
       stats: [
         {
           label: "Installed Capacity",
@@ -120,4 +127,3 @@ export function useDashboardPlants({ plants = [], telemetry = {}, inventory = []
     };
   });
 }
-
