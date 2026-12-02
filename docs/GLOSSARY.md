@@ -61,3 +61,5 @@
 - **Gas Turbine (GT — Topping Cycle):** A giant jet-engine-style turbine that burns compressed natural gas (`~1,400°C`) to spin the primary generator directly (`285 MW` at Bibiyana-III).
 - **Heat Recovery Steam Generator (HRSG):** A special waste-heat boiler that captures scorching exhaust (`~588°C`) from the Gas Turbine and uses it to boil high-pressure steam without burning extra gas.
 - **Steam Turbine (ST — Bottoming Cycle):** A turbine spun by the steam created inside the HRSG to generate bonus electricity (`115 MW` at Bibiyana-III) from waste heat that would otherwise escape up the chimney.
+- **Fuzzy Matching / Typo Normalization:** Cleaning up extra letters, missing spaces, or minor spelling mistakes in a user's question (like turning `"coggg,jan26"` into `"cog jan26"`) so the assistant still finds the exact data row.
+- **Context Grounding:** Giving an AI model the full, verified data tables alongside its instructions so it answers freely in plain English without guessing or inventing fake numbers.

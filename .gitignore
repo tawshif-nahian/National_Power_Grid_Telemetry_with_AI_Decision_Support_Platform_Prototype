@@ -22,6 +22,11 @@ backend/supabase/.env.*
 dist/
 build/
 
+# Supabase CLI local temp metadata (never push pooler URLs or linked project caches)
+supabase/.temp/
+backend/supabase/.temp/
+**/.temp/
+
 # Logs & OS
 *.log
 .DS_Store

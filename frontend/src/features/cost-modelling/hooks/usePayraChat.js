@@ -38,7 +38,9 @@ export function usePayraChat(modelData = {}) {
       .toString(36)
       .slice(2, 6)}`;
 
-    const isConversationalFollowUp = partAResult.status === "unknown";
+    const isConversationalFollowUp =
+      partAResult.status === "unknown" ||
+      /\b(why|how|explain|summarize|compare)\b/i.test(trimmed);
 
     const initialAssistantMsg = {
       id: assistantMsgId,
